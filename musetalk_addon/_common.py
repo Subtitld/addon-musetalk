@@ -14,7 +14,7 @@ import sys
 import threading
 
 ADDON_ID = 'musetalk'
-ADDON_VERSION = '0.2.0'
+ADDON_VERSION = '26.12.1'
 PROTOCOL_VERSION = 1
 
 # Host stdout can have two writers in the bootstrap: the main thread (progress

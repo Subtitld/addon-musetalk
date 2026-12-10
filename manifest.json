@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "id": "musetalk",
-  "version": "0.2.0",
+  "version": "26.12.1",
   "display_name": "MuseTalk (GPU lip-sync)",
   "summary": "High-quality real-time lip-sync via MuseTalk. Requires an NVIDIA GPU (CUDA) and Python 3.10+. MIT-licensed, commercial use OK. On first use it installs its PyTorch runtime and downloads model weights (several GB) into the add-on cache.",
   "author": "Subtitld",
@@ -10,7 +10,8 @@
   "executable": "musetalk-addon/musetalk-addon",
   "protocol": 1,
   "startup_timeout_sec": 60,
-  "platforms": ["linux", "windows"],
+  "platforms": ["linux", "windows", "haiku"],
+  "haiku_packages": ["python3.14", "numpy_python3.14", "onnxruntime_python3.14", "opencv_python_headless_python3.14"],
   "tasks": ["video.lipsync"],
   "config_schema": {
     "fields": [

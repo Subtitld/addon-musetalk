@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+ADDON_VERSION = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))['version']
 
 # Provisioning is forced to fail fast; the resulting error is a clean protocol
 # frame rather than a crash. `_DepMissing` maps to the `internal` code.
@@ -52,7 +53,7 @@ def test_protocol_loop(tmp_path):
         assert hello['type'] == 'hello'
         assert hello['protocol'] == 1
         assert hello['addon'] == 'musetalk'
-        assert hello['version'] == '0.2.0'
+        assert hello['version'] == ADDON_VERSION
         assert any(c.get('task') == 'video.lipsync' for c in hello['capabilities'])
 
         _send(proc, {'type': 'ready', 'protocol': 1})

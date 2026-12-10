@@ -99,9 +99,65 @@ jobs:
             ${{ env.ARCHIVE_NAME }}.sha256
           if-no-files-found: error
 
+  build-haiku:
+    name: Build haiku-x86_64
+    runs-on: ubuntu-22.04
+    # Not frozen, no PyTorch: on Haiku the add-on is musetalk_haiku (MuseTalk
+    # 1.5 on numpy, ONNX Runtime and OpenCV, on the CPU), run on HaikuPorts'
+    # Python with the Haiku packages manifest.json lists. Pure Python, so the
+    # zip builds here (tools/build_haiku.py); it is tested on Haiku, on the
+    # build VM, before a release.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Test the Haiku engine (no models)
+        shell: bash
+        run: |
+          python -m pip install --quiet numpy onnxruntime opencv-python-headless pytest
+          python -m pytest -q tests/test_haiku_audio.py tests/test_haiku_blend_face.py tests/test_haiku_protocol.py
+
+      - name: Build the Haiku zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=$(python tools/build_haiku.py)
+          name=$(basename "$archive")
+          python - "$name" <<'PY'
+          import json, sys, zipfile
+          zf = zipfile.ZipFile(sys.argv[1])
+          names = set(zf.namelist())
+          manifest = json.loads(zf.read('manifest.json'))
+          problems = []
+          if not zf.getinfo(manifest['executable']).external_attr >> 16 & 0o111:
+              problems.append('launcher is not executable')
+          for required in ('LICENSE', 'README.md', 'musetalk-addon/boot.py',
+                           'musetalk-addon/app/musetalk_haiku/__main__.py',
+                           'musetalk-addon/app/musetalk_addon/_common.py'):
+              if required not in names:
+                  problems.append(f'missing {required}')
+          if problems:
+              sys.exit('FATAL: ' + '; '.join(problems))
+          print(f'{sys.argv[1]}: {len(names)} entries')
+          PY
+          sha256sum "$name" > "$name.sha256"
+          cat "$name.sha256"
+          echo "ARCHIVE_NAME=$name" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haiku-x86_64
+          path: |
+            ${{ env.ARCHIVE_NAME }}
+            ${{ env.ARCHIVE_NAME }}.sha256
+          if-no-files-found: error
+
   release:
     name: Publish GitHub Release
-    needs: build
+    needs: [build, build-haiku]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-22.04
 
