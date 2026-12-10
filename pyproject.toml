@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "subtitld-addon-musetalk"
-version = "0.2.0"
+version = "26.12.1"
 description = "Subtitld add-on: high-quality generative lip-sync via MuseTalk (GPU/CUDA, torch-based)"
 readme = "README.md"
 license = { text = "MIT" }
