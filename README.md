@@ -128,6 +128,61 @@ and published to the Subtitld add-ons catalog.
   terminated, so a `pip` child can keep downloading in the background until it
   completes. Re-running the add-on afterwards simply resumes/reuses what landed.
 
+## Haiku build (`musetalk_haiku/`)
+
+A second package that runs MuseTalk 1.5 with **numpy, ONNX Runtime and OpenCV
+only** — no PyTorch, no CUDA — on the CPU. It speaks the same protocol
+(`video.lipsync`, same params and options) and is meant to become the Haiku
+build, on HaikuPorts' `python3.14`, `numpy_python3.14`,
+`onnxruntime_python3.14` and `opencv_python_headless_python3.14`. It reuses the
+stdlib-only `musetalk_addon/_common.py`, so both packages go into its archive.
+Run it with `python -m musetalk_haiku`.
+
+Pipeline (upstream `scripts/inference.py`, v1.5): Whisper-tiny features per
+frame (log-mel in numpy, checked against transformers), face box from 68 face
+points by upstream's rule, crop to 256, VAE latents of the crop with its lower
+half blacked out plus of the whole crop, UNet, VAE decode, BiSeNet "jaw" mask
+blend back, ffmpeg. Source frames play forwards then backwards for as long as
+the sound lasts, as upstream.
+
+Models (downloaded on first use into `<cache>/onnx/`, pinned, sha256-checked):
+
+| Files | Source (revision) | Licence |
+|---|---|---|
+| `unet`, `vae_encoder`, `vae_decoder`, `whisper_encoder`, `positional_encoding`, `face_parsing` (`.onnx`, fp32 and `_fp16`) | HF `DgDev91/MuseTalk-ONNX` @ `79550fb5`, a re-upload of arghyasur1991's export for LiveTalk-Unity (MIT; its own README points to a Google Drive zip) | MuseTalk (MIT), sd-vae-ft-mse (MIT), Whisper (MIT), BiSeNet face-parsing (MIT); the HF repo states none |
+| `scrfd_2.5g.onnx`, `2dfan4.onnx` | HF `facefusion/models-3.0.0` @ `728b9659` | InsightFace SCRFD: non-commercial research; 2DFAN4 (face_alignment): BSD-3-Clause |
+
+The ONNX UNet's weights are MuseTalk 1.5's (`musetalkV15/unet.pth`, matched
+byte for byte), not 1.0's. Download: 4.0 GB for fp32 (UNet 3.4 GB), 2.2 GB
+for fp16.
+
+Differences from upstream:
+
+- Face points from 2DFAN4 (the network face_alignment uses) instead of DWPose;
+  face box from SCRFD instead of S3FD (only used as upstream's fallback).
+- The VAE export encodes to the distribution's mean; upstream samples it.
+- The ONNX models take one frame at a time: batch size is always 1
+  (`batch_size` is ignored).
+- Frames are resampled to the output fps (`fps`, default the video's) before
+  use, so head motion keeps its speed; upstream reads them at the video's rate.
+- A frame with no face is passed through unchanged; upstream drops it, and
+  misaligns the frames after it.
+- PIL resizes in the blend are OpenCV's (bilinear/area/bicubic picked as PIL
+  would); upstream's `bbox_shift` stays 0 for 1.5, as upstream does.
+- The blend mask is made once per source frame (upstream remakes it for every
+  output frame; the result is the same).
+
+CPU cost (Linux, 8 threads, 704x1216 video, see the commit that added this):
+about 5.3 s per output frame at fp32, most of it the VAE decode (2.1 s) and
+the two VAE encodes per source frame (0.9 s each); peak memory 5.2 GB.
+The fp16 exports keep float32 inputs and outputs and ONNX Runtime's CPU
+kernels compute in float32, so fp16 is no faster (same per-stage times within
+noise), its frames differ by about 1.3/255 in the mouth box, and its peak
+memory is higher (5.8 GB); its only gain is the smaller download. fp32 is the
+default here (`use_float16` picks fp16).
+
+Tests: `pytest tests/test_haiku_*.py` (numpy, OpenCV; no models needed).
+
 ## License
 
 MIT (this add-on and MuseTalk itself). The downloaded models carry their own
